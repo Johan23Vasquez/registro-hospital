@@ -22,13 +22,30 @@ export async function getUserByEmail(email: string) {
 }
 
 // Crear nuevo usuario
-export async function createUser(nombre: string, telefono: number, email: string, password: string, rol_id: number, datos_adicionales?: any) {
+export async function createUser(
+  nombre: string,
+  telefono: number,
+  email: string,
+  password: string,
+  rol_id: number,
+  datos_adicionales?: any
+) {
   const conn = await pool.getConnection();
-  const [result] = await conn.query(
+
+  const result: any = await conn.query(
     "INSERT INTO usuarios (nombre, telefono, email, password, rol_id, datos_adicionales) VALUES (?, ?, ?, ?, ?, ?)",
-    [nombre, telefono, email, password, rol_id, datos_adicionales ? JSON.stringify(datos_adicionales) : null]
+    [
+      nombre,
+      telefono,
+      email,
+      password,
+      rol_id,
+      datos_adicionales ? JSON.stringify(datos_adicionales) : null,
+    ]
   );
+
   conn.release();
+
   return result.insertId;
 }
 

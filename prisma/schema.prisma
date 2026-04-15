@@ -34,25 +34,27 @@ model hospitales_origen {
 }
 
 model pacientes {
-  id                 Int                @id @default(autoincrement()) @db.UnsignedInt
-  nombre             String             @db.VarChar(100)
-  apellido_paterno   String             @db.VarChar(100)
-  apellido_materno   String?            @db.VarChar(100)
-  fecha_nacimiento   DateTime?          @db.Date
-  sexo               pacientes_sexo?
-  telefono_contacto  String?            @db.VarChar(20)
-  diagnostico        String             @db.Text
-  fecha_ingreso      DateTime           @default(now()) @db.DateTime(0)
-  fecha_egreso       DateTime?          @db.DateTime(0)
-  estado             pacientes_estado   @default(Hospitalizado)
-  referido           Boolean            @default(false)
-  hospital_origen_id Int?               @db.UnsignedInt
-  medico_id          Int?               @db.UnsignedInt
-  created_at         DateTime           @default(now()) @db.Timestamp(0)
-  updated_at         DateTime           @default(now()) @db.Timestamp(0)
-  citas              citas[]
-  hospitales_origen  hospitales_origen? @relation(fields: [hospital_origen_id], references: [id], map: "fk_paciente_hospital_origen")
-  usuarios           usuarios?          @relation(fields: [medico_id], references: [id], map: "fk_paciente_medico")
+  id                  Int                   @id @default(autoincrement()) @db.UnsignedInt
+  nombre              String                @db.VarChar(100)
+  apellido_paterno    String                @db.VarChar(100)
+  apellido_materno    String?               @db.VarChar(100)
+  fecha_nacimiento    DateTime?             @db.Date
+  sexo                pacientes_sexo?
+  telefono_contacto   String?               @db.VarChar(20)
+  diagnostico         String                @db.Text
+  fecha_ingreso       DateTime              @default(now()) @db.DateTime(0)
+  fecha_egreso        DateTime?             @db.DateTime(0)
+  estado              pacientes_estado      @default(Hospitalizado)
+  referido            Boolean               @default(false)
+  hospital_origen_id  Int?                  @db.UnsignedInt
+  medico_id           Int?                  @db.UnsignedInt
+  created_at          DateTime              @default(now()) @db.Timestamp(0)
+  updated_at          DateTime              @default(now()) @db.Timestamp(0)
+  citas               citas[]
+  datos_clinicos      datos_clinicos[]
+  intervencion_medica intervencion_medica[]
+  hospitales_origen   hospitales_origen?    @relation(fields: [hospital_origen_id], references: [id], map: "fk_paciente_hospital_origen")
+  usuarios            usuarios?             @relation(fields: [medico_id], references: [id], map: "fk_paciente_medico")
 
   @@index([hospital_origen_id], map: "fk_paciente_hospital_origen")
   @@index([estado], map: "idx_paciente_estado")
@@ -69,23 +71,124 @@ model roles {
 }
 
 model usuarios {
-  id             Int            @id @default(autoincrement()) @db.UnsignedInt
-  nombre         String         @db.VarChar(100)
-  email          String         @unique(map: "uq_email") @db.VarChar(150)
-  password       String         @db.VarChar(255)
-  rol_id         Int            @db.UnsignedInt
-  turno          usuarios_turno @default(Matutino)
-  hora_entrada   DateTime?      @db.Time(0)
-  hora_salida    DateTime?      @db.Time(0)
-  dias_laborales String         @default("Lunes,Martes,Miércoles,Jueves,Viernes")
-  activo         Boolean        @default(true)
-  created_at     DateTime       @default(now()) @db.Timestamp(0)
-  updated_at     DateTime       @default(now()) @db.Timestamp(0)
-  citas          citas[]
-  pacientes      pacientes[]
-  roles          roles          @relation(fields: [rol_id], references: [id], map: "fk_usuario_rol")
+  id                  Int                   @id @default(autoincrement()) @db.UnsignedInt
+  nombre              String                @unique(map: "nombre") @db.VarChar(100)
+  telefono            BigInt?
+  email               String                @unique(map: "uq_email") @db.VarChar(150)
+  password            String                @db.VarChar(255)
+  rol_id              Int                   @db.UnsignedInt
+  turno               usuarios_turno        @default(Matutino)
+  hora_entrada        DateTime?             @db.Time(0)
+  hora_salida         DateTime?             @db.Time(0)
+  dias_laborales      String                @default("Lunes,Martes,Miércoles,Jueves,Viernes")
+  activo              Boolean               @default(true)
+  created_at          DateTime              @default(now()) @db.Timestamp(0)
+  updated_at          DateTime              @default(now()) @db.Timestamp(0)
+  citas               citas[]
+  datos_clinicos      datos_clinicos[]
+  horarios            horarios[]
+  intervencion_medica intervencion_medica[]
+  logs                logs[]
+  pacientes           pacientes[]
+  roles               roles                 @relation(fields: [rol_id], references: [id], map: "fk_usuario_rol")
 
   @@index([rol_id], map: "fk_usuario_rol")
+}
+
+model areas {
+  id          Int             @id @default(autoincrement()) @db.UnsignedInt
+  nombre      String          @unique(map: "unique_nombre") @db.VarChar(100)
+  tipo_area   areas_tipo_area
+  descripcion String?         @db.Text
+  created_at  DateTime        @default(now()) @db.Timestamp(0)
+}
+
+model datos_clinicos {
+  id                   Int                   @id @default(autoincrement()) @db.UnsignedInt
+  paciente_id          Int                   @db.UnsignedInt
+  usuario_id           Int                   @db.UnsignedInt
+  fecha_hora           DateTime              @db.DateTime(0)
+  sintomas             String                @db.Text
+  presion_arterial     Decimal               @db.Decimal(5, 2)
+  temperatura          Decimal               @db.Decimal(4, 1)
+  saturacion_oxigeno   Decimal               @db.Decimal(4, 1)
+  estatura             Decimal               @db.Decimal(5, 1)
+  peso                 Decimal               @db.Decimal(5, 2)
+  antecedentes_medicos String?               @db.Text
+  created_at           DateTime              @default(now()) @db.Timestamp(0)
+  pacientes            pacientes             @relation(fields: [paciente_id], references: [id], onDelete: Cascade, map: "fk_datos_clinicos_paciente")
+  usuarios             usuarios              @relation(fields: [usuario_id], references: [id], map: "fk_datos_clinicos_usuario")
+  diagnostico          diagnostico[]
+  intervencion_medica  intervencion_medica[]
+
+  @@index([paciente_id], map: "fk_datos_clinicos_paciente")
+  @@index([usuario_id], map: "fk_datos_clinicos_usuario")
+}
+
+model diagnostico {
+  id                Int            @id @default(autoincrement()) @db.UnsignedInt
+  datos_clinicos_id Int            @db.UnsignedInt
+  diagnostico       String         @db.Text
+  tratamiento       String         @db.Text
+  created_at        DateTime       @default(now()) @db.Timestamp(0)
+  datos_clinicos    datos_clinicos @relation(fields: [datos_clinicos_id], references: [id], onDelete: Cascade, map: "fk_diagnostico_datos_clinicos")
+
+  @@index([datos_clinicos_id], map: "fk_diagnostico_datos_clinicos")
+}
+
+model horarios {
+  id                Int       @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id        Int       @db.UnsignedInt
+  lunes_entrada     DateTime? @db.Time(0)
+  lunes_salida      DateTime? @db.Time(0)
+  martes_entrada    DateTime? @db.Time(0)
+  martes_salida     DateTime? @db.Time(0)
+  miercoles_entrada DateTime? @db.Time(0)
+  miercoles_salida  DateTime? @db.Time(0)
+  jueves_entrada    DateTime? @db.Time(0)
+  jueves_salida     DateTime? @db.Time(0)
+  viernes_entrada   DateTime? @db.Time(0)
+  viernes_salida    DateTime? @db.Time(0)
+  sabado_entrada    DateTime? @db.Time(0)
+  sabado_salida     DateTime? @db.Time(0)
+  domingo_entrada   DateTime? @db.Time(0)
+  domingo_salida    DateTime? @db.Time(0)
+  created_at        DateTime  @default(now()) @db.Timestamp(0)
+  usuarios          usuarios  @relation(fields: [usuario_id], references: [id], map: "fk_horario_usuario")
+
+  @@index([usuario_id], map: "fk_horario_usuario")
+}
+
+model intervencion_medica {
+  id                 Int             @id @default(autoincrement()) @db.UnsignedInt
+  paciente_id        Int             @db.UnsignedInt
+  usuario_id         Int             @db.UnsignedInt
+  datos_clinicos_id  Int?            @db.UnsignedInt
+  tipo_intervencion  String          @db.VarChar(150)
+  fecha_hora         DateTime        @db.DateTime(0)
+  sala_asignada      String          @db.VarChar(50)
+  personal_requerido String?         @db.Text
+  created_at         DateTime        @default(now()) @db.Timestamp(0)
+  datos_clinicos     datos_clinicos? @relation(fields: [datos_clinicos_id], references: [id], map: "fk_intervencion_datos_clinicos")
+  pacientes          pacientes       @relation(fields: [paciente_id], references: [id], map: "fk_intervencion_paciente")
+  usuarios           usuarios        @relation(fields: [usuario_id], references: [id], map: "fk_intervencion_usuario")
+
+  @@index([datos_clinicos_id], map: "fk_intervencion_datos_clinicos")
+  @@index([usuario_id], map: "fk_intervencion_usuario")
+  @@index([fecha_hora], map: "idx_fecha")
+  @@index([paciente_id], map: "idx_paciente")
+  @@index([sala_asignada], map: "idx_sala")
+}
+
+model logs {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id Int      @db.UnsignedInt
+  accion     String   @db.VarChar(255)
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  usuarios   usuarios @relation(fields: [usuario_id], references: [id], map: "fk_log_usuario")
+
+  @@index([created_at], map: "idx_log_fecha")
+  @@index([usuario_id], map: "idx_log_usuario")
 }
 
 enum pacientes_sexo {
@@ -113,4 +216,9 @@ enum pacientes_estado {
   Ambulatorio
   Alta
   Fallecido
+}
+
+enum areas_tipo_area {
+  Administrativa
+  Medica
 }

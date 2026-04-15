@@ -1,19 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import bcrypt from "bcrypt";
-import {getUserByEmail, createUser} from "@/models/usuarios.model";
+import bcrypt from "bcryptjs";
+import nodemailer from "nodemailer";
+import { getUserByEmail, createUser } from "@/models/usuarios.model";
+
+// 🔐 Generar contraseña temporal
+function generarPasswordTemporal() {
+  return Math.random().toString(36).slice(-8);
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const { nombre, email, password, rol_id , telefono, datos_adicionales, } = await req.json();
+    const { nombre, email, telefono, rol_id, datos_adicionales } = await req.json();
 
-    if (!nombre || !email || !password || !rol_id || !telefono) {
+    // Validaciones básicas
+    if (!nombre || !email || !telefono || !rol_id) {
       return NextResponse.json(
-        { error: "Todos los campos son requeridos" },
+        { error: "Campos obligatorios faltantes" },
         { status: 400 }
       );
     }
 
-    // Verificar si el email ya existe
     const existing = await getUserByEmail(email);
     if (existing) {
       return NextResponse.json(
@@ -22,41 +28,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verificar correo electrónico válido
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { error: "Correo electrónico no válido" },
-        { status: 400 }
-      );
-    }
+    // 🔐 Generar contraseña temporal
+    const passwordTemp = generarPasswordTemporal();
+    const hashedPassword = await bcrypt.hash(passwordTemp, 10);
 
-    // Validar que el teléfono sea un número    
-    if (isNaN(telefono)) {
-      return NextResponse.json(
-        { error: "El teléfono debe ser un número" },
-        { status: 400 }
-      );
-    }
+    // 💾 Guardar usuario
+    await createUser(
+      nombre,
+      Number(telefono),
+      email,
+      hashedPassword,
+      Number(rol_id),
+      datos_adicionales
+    );
 
-    // validar contraseña con 6 caracteres
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "La contraseña debe tener al menos 6 caracteres" },
-        { status: 400 }
-      );
-    }
+    // 📧 Configurar envío de correo
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-    await createUser(nombre, email, hashedPassword, rol_id, telefono, datos_adicionales);
-    
+    // ✉️ Enviar correo
+    await transporter.sendMail({
+      from: `"Hospital" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: "Registro exitoso",
+      html: `
+        <h2>Hola ${nombre}</h2>
+        <p>Tu cuenta ha sido creada correctamente.</p>
+        <p><b>Contraseña temporal:</b> ${passwordTemp}</p>
+        <p>Por favor cámbiala al iniciar sesión.</p>
+      `,
+    });
+
     return NextResponse.json(
-      { message: "Usuario creado exitosamente" },
+      { message: "Usuario creado y correo enviado" },
       { status: 201 }
     );
-  } catch {
+
+  } catch (error) {
+    console.error("Error en registro:", error);
     return NextResponse.json(
-      { error: "Error al crear usuario" },
+      { error: "Error interno del servidor" },
       { status: 500 }
     );
   }
